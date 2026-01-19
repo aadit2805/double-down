@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 class AppState: ObservableObject {
+    // MARK: - Published State
     @Published var currentUser: User?
     @Published var friends: [Friend] = []
     @Published var bets: [Bet] = []
@@ -11,34 +12,38 @@ class AppState: ObservableObject {
 
     private let userDefaultsKey = "doubledown_data"
 
+    // MARK: - Initialization
+
     init() {
         loadData()
 
-        // Create demo data if first launch
-        if currentUser == nil {
+        // Only create demo data if truly first launch (no onboarding complete)
+        let hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "doubledown_onboarding_complete")
+        if currentUser == nil && !hasCompletedOnboarding {
             setupDemoData()
         }
     }
 
     // MARK: - User Management
-    func createUser(name: String, username: String, emoji: String, color: String) {
-        let user = User(name: name, username: username, avatarEmoji: emoji, avatarColor: color)
+
+    func createUser(name: String, username: String, color: String) {
+        let user = User(name: name, username: username, avatarColor: color)
         currentUser = user
         isOnboarded = true
         saveData()
     }
 
-    func updateUser(name: String? = nil, username: String? = nil, emoji: String? = nil, color: String? = nil) {
+    func updateUser(name: String? = nil, username: String? = nil, color: String? = nil) {
         guard var user = currentUser else { return }
         if let name = name { user.name = name }
         if let username = username { user.username = username }
-        if let emoji = emoji { user.avatarEmoji = emoji }
         if let color = color { user.avatarColor = color }
         currentUser = user
         saveData()
     }
 
     // MARK: - Friend Management
+
     func addFriend(_ user: User) {
         let friend = Friend(user: user, status: .accepted)
         friends.append(friend)
@@ -61,7 +66,12 @@ class AppState: ObservableObject {
         friends.first { $0.user.id == id }
     }
 
+    func getAcceptedFriends() -> [Friend] {
+        friends.filter { $0.status == .accepted }
+    }
+
     // MARK: - Bet Management
+
     func createBet(opponentId: UUID, description: String, amount: Double, expiresAt: Date? = nil) {
         guard let currentUser = currentUser else { return }
 
@@ -117,7 +127,16 @@ class AppState: ObservableObject {
         bets.filter { $0.status == .active || $0.status == .pending }
     }
 
+    func getCompletedBets() -> [Bet] {
+        bets.filter { $0.status == .completed }
+    }
+
+    func getPendingBets() -> [Bet] {
+        bets.filter { $0.status == .pending }
+    }
+
     // MARK: - Tally Management
+
     private func updateTally(for bet: Bet) {
         guard let winnerId = bet.winnerId else { return }
 
@@ -153,6 +172,7 @@ class AppState: ObservableObject {
     }
 
     // MARK: - Stats
+
     func totalWins() -> Int {
         guard let currentUser = currentUser else { return 0 }
         return tallies.reduce(0) { $0 + $1.winsFor(userId: currentUser.id) }
@@ -171,7 +191,38 @@ class AppState: ObservableObject {
         return tallies.reduce(0) { $0 + $1.earningsFor(userId: currentUser.id) }
     }
 
+    func totalBetsCount() -> Int {
+        tallies.reduce(0) { $0 + $1.totalBets }
+    }
+
+    func winRate() -> Double {
+        let wins = totalWins()
+        let losses = totalLosses()
+        let total = wins + losses
+        guard total > 0 else { return 0 }
+        return Double(wins) / Double(total)
+    }
+
+    // MARK: - Leaderboard
+
+    func getLeaderboard() -> [(friend: Friend, earnings: Double)] {
+        guard let currentUser = currentUser else { return [] }
+
+        return friends.compactMap { friend -> (Friend, Double)? in
+            guard let tally = getTally(with: friend.user.id) else { return nil }
+
+            // Friend's earnings against current user (negative means current user is winning)
+            let friendEarnings = tally.user1Id == currentUser.id
+                ? tally.user2Earnings
+                : tally.user1Earnings
+
+            return (friend, friendEarnings)
+        }
+        .sorted { $0.1 > $1.1 }
+    }
+
     // MARK: - Persistence
+
     private func saveData() {
         let data = AppData(
             currentUser: currentUser,
@@ -200,20 +251,20 @@ class AppState: ObservableObject {
     }
 
     // MARK: - Demo Data
+
     private func setupDemoData() {
         // Create current user
         let user = User(
             name: "You",
             username: "player1",
-            avatarEmoji: "😎",
-            avatarColor: "purple"
+            avatarColor: "blue"
         )
         currentUser = user
 
         // Create demo friends
-        let friend1 = User(name: "Alex", username: "alex_bets", avatarEmoji: "🔥", avatarColor: "orange")
-        let friend2 = User(name: "Jordan", username: "j_money", avatarEmoji: "💀", avatarColor: "blue")
-        let friend3 = User(name: "Sam", username: "lucky_sam", avatarEmoji: "🎯", avatarColor: "green")
+        let friend1 = User(name: "Alex Chen", username: "alex_bets", avatarColor: "green")
+        let friend2 = User(name: "Jordan Kim", username: "j_money", avatarColor: "purple")
+        let friend3 = User(name: "Sam Taylor", username: "lucky_sam", avatarColor: "orange")
 
         friends = [
             Friend(user: friend1, status: .accepted),

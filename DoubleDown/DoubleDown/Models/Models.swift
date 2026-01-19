@@ -6,7 +6,6 @@ struct User: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
     var username: String
-    var avatarEmoji: String
     var avatarColor: String
     var createdAt: Date
 
@@ -14,34 +13,21 @@ struct User: Identifiable, Codable, Hashable {
         id: UUID = UUID(),
         name: String,
         username: String,
-        avatarEmoji: String = "😎",
-        avatarColor: String = "purple",
+        avatarColor: String = "blue",
         createdAt: Date = Date()
     ) {
         self.id = id
         self.name = name
         self.username = username
-        self.avatarEmoji = avatarEmoji
         self.avatarColor = avatarColor
         self.createdAt = createdAt
     }
 
     var color: Color {
-        switch avatarColor {
-        case "purple": return .purple
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "pink": return .pink
-        case "red": return .red
-        case "yellow": return .yellow
-        case "teal": return .teal
-        default: return .purple
-        }
+        AvatarColor(rawValue: avatarColor)?.color ?? .blue
     }
 
-    static let avatarColors = ["purple", "blue", "green", "orange", "pink", "red", "yellow", "teal"]
-    static let avatarEmojis = ["😎", "🔥", "💀", "🎯", "🎲", "🃏", "👑", "💎", "🚀", "⚡️", "🌟", "🎰"]
+    static let avatarColors = AvatarColor.allColors
 }
 
 // MARK: - Friend Model
@@ -51,7 +37,7 @@ struct Friend: Identifiable, Codable {
     var status: FriendStatus
     var createdAt: Date
 
-    init(id: UUID = UUID(), user: User, status: FriendStatus = .pending, createdAt: Date = Date()) {
+    init(id: UUID = UUID(), user: User, status: FriendStatus = .accepted, createdAt: Date = Date()) {
         self.id = id
         self.user = user
         self.status = status
@@ -123,10 +109,10 @@ enum BetStatus: String, Codable, CaseIterable {
     var icon: String {
         switch self {
         case .pending: return "clock"
-        case .active: return "flame"
-        case .completed: return "checkmark.circle"
-        case .cancelled: return "xmark.circle"
-        case .declined: return "hand.thumbsdown"
+        case .active: return "circle.fill"
+        case .completed: return "checkmark"
+        case .cancelled: return "xmark"
+        case .declined: return "xmark"
         }
     }
 }
@@ -178,17 +164,17 @@ struct Tally: Identifiable, Codable {
 // MARK: - Quick Bet Templates
 struct BetTemplate: Identifiable {
     let id = UUID()
-    let emoji: String
+    let icon: String
     let title: String
     let description: String
     let suggestedAmount: Double
 
     static let templates: [BetTemplate] = [
-        BetTemplate(emoji: "🚗", title: "Car Count", description: "I'll see more {color} cars in the next {time}", suggestedAmount: 1.0),
-        BetTemplate(emoji: "🎵", title: "Song Guess", description: "I can name this song before you", suggestedAmount: 2.0),
-        BetTemplate(emoji: "⏱️", title: "Time Check", description: "It's past {time} right now", suggestedAmount: 1.0),
-        BetTemplate(emoji: "🌡️", title: "Temperature", description: "It's {warmer/colder} than {temp} outside", suggestedAmount: 1.0),
-        BetTemplate(emoji: "📍", title: "ETA Bet", description: "We'll arrive in under {time} minutes", suggestedAmount: 5.0),
-        BetTemplate(emoji: "🎯", title: "Custom Bet", description: "Create your own bet", suggestedAmount: 1.0),
+        BetTemplate(icon: "car.fill", title: "Car Count", description: "Count cars of a specific color", suggestedAmount: 1.0),
+        BetTemplate(icon: "music.note", title: "Song Guess", description: "Name that song first", suggestedAmount: 2.0),
+        BetTemplate(icon: "clock.fill", title: "Time Bet", description: "Guess the current time", suggestedAmount: 1.0),
+        BetTemplate(icon: "thermometer.medium", title: "Temperature", description: "Bet on the weather", suggestedAmount: 1.0),
+        BetTemplate(icon: "location.fill", title: "ETA Bet", description: "Predict arrival time", suggestedAmount: 5.0),
+        BetTemplate(icon: "plus", title: "Custom", description: "Create your own", suggestedAmount: 1.0),
     ]
 }
