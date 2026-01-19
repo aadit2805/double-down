@@ -3,115 +3,90 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var appState: AppState
     @State private var showCreateBet = false
-    @Namespace private var homeNamespace
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                // Header
-                headerSection
-
-                // Stats cards
+            VStack(spacing: Spacing.xl) {
+                balanceSection
                 statsSection
-
-                // Active bets
                 activeBetsSection
-
-                // Quick actions
                 quickActionsSection
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 60)
-            .padding(.bottom, 120)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.top, Spacing.md)
+            .padding(.bottom, Spacing.xxl)
         }
         .scrollIndicators(.hidden)
+        .background(Color.appBackground)
+        .navigationTitle("Double Down")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if let user = appState.currentUser {
+                    AvatarView(name: user.name, color: user.color, size: 32)
+                }
+            }
+        }
         .sheet(isPresented: $showCreateBet) {
             CreateBetView()
         }
     }
 
-    // MARK: - Header
-    private var headerSection: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Double Down")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+    // MARK: - Balance Section
 
-                Text("Make it interesting")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
+    private var balanceSection: some View {
+        VStack(spacing: Spacing.sm) {
+            Text("Net Balance")
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
 
-            Spacer()
-
-            if let user = appState.currentUser {
-                AvatarView(emoji: user.avatarEmoji, color: user.color, size: 50)
-            }
+            Text(formatCurrency(appState.totalEarnings()))
+                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .foregroundStyle(appState.totalEarnings() >= 0 ? Color.positive : Color.negative)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xxl)
+        .cardStyle()
     }
 
     // MARK: - Stats Section
+
     private var statsSection: some View {
-        GlassEffectContainer {
-            HStack(spacing: 16) {
-                StatCard(
-                    title: "Wins",
-                    value: "\(appState.totalWins())",
-                    icon: "trophy.fill",
-                    color: .green
-                )
-                .glassEffect(.regular.tint(.green.opacity(0.2)), in: RoundedRectangle(cornerRadius: 20))
-
-                StatCard(
-                    title: "Losses",
-                    value: "\(appState.totalLosses())",
-                    icon: "xmark.circle.fill",
-                    color: .red
-                )
-                .glassEffect(.regular.tint(.red.opacity(0.2)), in: RoundedRectangle(cornerRadius: 20))
-
-                StatCard(
-                    title: "Balance",
-                    value: formatCurrency(appState.totalEarnings()),
-                    icon: "dollarsign.circle.fill",
-                    color: appState.totalEarnings() >= 0 ? .green : .red
-                )
-                .glassEffect(.regular.tint((appState.totalEarnings() >= 0 ? Color.green : Color.red).opacity(0.2)), in: RoundedRectangle(cornerRadius: 20))
-            }
+        HStack(spacing: Spacing.md) {
+            StatBox(value: "\(appState.totalWins())", label: "Wins", color: .positive)
+            StatBox(value: "\(appState.totalLosses())", label: "Losses", color: .negative)
+            StatBox(value: "\(appState.totalBetsCount())", label: "Total", color: .brand)
         }
     }
 
     // MARK: - Active Bets Section
+
     private var activeBetsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
                 Text("Active Bets")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
 
                 Spacer()
 
-                Text("\(appState.getActiveBets().count)")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background {
-                        Capsule()
-                            .fill(.white.opacity(0.2))
-                    }
+                if !appState.getActiveBets().isEmpty {
+                    Text("\(appState.getActiveBets().count)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .padding(.horizontal, Spacing.sm)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Color.secondaryBackground)
+                        .clipShape(Capsule())
+                }
             }
 
             if appState.getActiveBets().isEmpty {
                 emptyBetsView
             } else {
-                GlassEffectContainer {
-                    VStack(spacing: 12) {
-                        ForEach(appState.getActiveBets().prefix(3)) { bet in
-                            BetCard(bet: bet)
-                                .glassEffect(.regular.tint(.purple.opacity(0.15)), in: RoundedRectangle(cornerRadius: 16))
-                        }
+                LazyVStack(spacing: Spacing.sm) {
+                    ForEach(appState.getActiveBets().prefix(3)) { bet in
+                        BetCard(bet: bet)
                     }
                 }
             }
@@ -119,41 +94,40 @@ struct HomeView: View {
     }
 
     private var emptyBetsView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "dice.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.white.opacity(0.3))
+        VStack(spacing: Spacing.md) {
+            Image(systemName: "plus.circle")
+                .font(.system(size: 36, weight: .light))
+                .foregroundStyle(Color.textTertiary)
 
             Text("No active bets")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(.headline)
+                .foregroundStyle(Color.textSecondary)
 
-            Text("Challenge a friend!")
-                .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.3))
+            Text("Create one to get started")
+                .font(.subheadline)
+                .foregroundStyle(Color.textTertiary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
-        .glassEffect(.regular.tint(.white.opacity(0.05)), in: RoundedRectangle(cornerRadius: 24))
+        .padding(.vertical, Spacing.xxl)
+        .cardStyle()
     }
 
     // MARK: - Quick Actions
-    private var quickActionsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Quick Bet")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
 
-            GlassEffectContainer {
-                LazyVGrid(columns: [
-                    GridItem(.flexible()),
-                    GridItem(.flexible())
-                ], spacing: 12) {
-                    ForEach(BetTemplate.templates.prefix(4)) { template in
-                        QuickBetButton(template: template) {
-                            showCreateBet = true
-                        }
-                        .glassEffect(.regular.tint(.purple.opacity(0.1)).interactive(), in: RoundedRectangle(cornerRadius: 16))
+    private var quickActionsSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Text("Quick Bet")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Color.textPrimary)
+
+            LazyVGrid(columns: [
+                GridItem(.flexible(), spacing: Spacing.sm),
+                GridItem(.flexible(), spacing: Spacing.sm)
+            ], spacing: Spacing.sm) {
+                ForEach(BetTemplate.templates.prefix(4)) { template in
+                    QuickBetButton(template: template) {
+                        Haptics.light()
+                        showCreateBet = true
                     }
                 }
             }
@@ -166,63 +140,68 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Stat Card
-struct StatCard: View {
-    let title: String
+// MARK: - Stat Box
+
+struct StatBox: View {
     let value: String
-    let icon: String
+    let label: String
     let color: Color
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 24))
+        VStack(spacing: Spacing.xs) {
+            Text(value)
+                .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundStyle(color)
 
-            Text(value)
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+        .padding(.vertical, Spacing.lg)
+        .cardStyle()
     }
 }
 
 // MARK: - Quick Bet Button
+
 struct QuickBetButton: View {
     let template: BetTemplate
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Text(template.emoji)
-                    .font(.system(size: 32))
+            HStack(spacing: Spacing.md) {
+                Image(systemName: template.icon)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40)
+                    .background(Color.brand.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
 
-                Text(template.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(template.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.textPrimary)
 
-                Text("$\(String(format: "%.0f", template.suggestedAmount))")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
+                    Text("$\(String(format: "%.0f", template.suggestedAmount))")
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
+                }
+
+                Spacer()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
+            .cardStyle()
         }
         .buttonStyle(.plain)
     }
 }
 
 // MARK: - Bet Card
+
 struct BetCard: View {
     @EnvironmentObject var appState: AppState
     let bet: Bet
-    @State private var showResolve = false
 
     var opponent: User? {
         let opponentId = bet.creatorId == appState.currentUser?.id ? bet.opponentId : bet.creatorId
@@ -230,72 +209,84 @@ struct BetCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            // Header
+            HStack(spacing: Spacing.md) {
                 if let opponent = opponent {
-                    AvatarView(emoji: opponent.avatarEmoji, color: opponent.color, size: 36)
+                    AvatarView(name: opponent.name, color: opponent.color, size: 44)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("vs \(opponent.name)")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .font(.headline)
+                            .foregroundStyle(Color.textPrimary)
 
-                        Text(bet.status.rawValue)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(bet.status.color)
+                        HStack(spacing: Spacing.xs) {
+                            Circle()
+                                .fill(bet.status.color)
+                                .frame(width: 6, height: 6)
+                            Text(bet.status.rawValue)
+                                .font(.caption)
+                                .foregroundStyle(Color.textSecondary)
+                        }
                     }
                 }
 
                 Spacer()
 
                 Text("$\(String(format: "%.2f", bet.amount))")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundStyle(Color.brand)
             }
 
+            // Description
             Text(bet.description)
-                .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.8))
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(2)
 
+            // Action buttons for active bets
             if bet.status == .active {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.sm) {
                     Button {
+                        Haptics.success()
                         if let currentUser = appState.currentUser {
                             appState.resolveBet(bet, winnerId: currentUser.id)
                         }
                     } label: {
                         Text("I Won")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(Color.green.opacity(0.8))
-                            .clipShape(Capsule())
+                            .padding(.vertical, Spacing.md)
+                            .background(Color.positive)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
                     }
 
                     Button {
+                        Haptics.error()
                         if let opponent = opponent {
                             appState.resolveBet(bet, winnerId: opponent.id)
                         }
                     } label: {
                         Text("I Lost")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(Color.red.opacity(0.8))
-                            .clipShape(Capsule())
+                            .padding(.vertical, Spacing.md)
+                            .background(Color.negative)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
                     }
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(16)
+        .cardStyle()
     }
 }
 
 #Preview {
-    HomeView()
-        .environmentObject(AppState())
+    NavigationStack {
+        HomeView()
+            .environmentObject(AppState())
+    }
 }
