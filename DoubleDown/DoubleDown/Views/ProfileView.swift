@@ -1,178 +1,165 @@
 import SwiftUI
+import Clerk
 
 struct ProfileView: View {
     @EnvironmentObject var appState: AppState
+    @AppStorage("doubledown_onboarding_complete") private var hasCompletedOnboarding = false
     @State private var showEditProfile = false
     @State private var showResetConfirm = false
+    @State private var showSignOutConfirm = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Header
-                headerSection
-
-                // Profile card
+        List {
+            // Profile section
+            Section {
                 profileCard
-
-                // Stats overview
-                statsOverview
-
-                // Leaderboard
-                leaderboardSection
-
-                // Settings
-                settingsSection
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 60)
-            .padding(.bottom, 120)
+
+            // Stats section
+            Section {
+                statsOverview
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            }
+
+            // Leaderboard section
+            Section {
+                leaderboardSection
+            } header: {
+                Text("Leaderboard")
+            }
+
+            // Settings section
+            Section {
+                Button {
+                    showEditProfile = true
+                } label: {
+                    Label("Edit Profile", systemImage: "person.circle")
+                }
+
+                Button(role: .destructive) {
+                    showResetConfirm = true
+                } label: {
+                    Label("Reset Data", systemImage: "arrow.counterclockwise")
+                }
+
+                Button(role: .destructive) {
+                    showSignOutConfirm = true
+                } label: {
+                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            } header: {
+                Text("Settings")
+            }
         }
-        .scrollIndicators(.hidden)
+        .listStyle(.insetGrouped)
+        .background(Color.appBackground)
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $showEditProfile) {
             EditProfileView()
         }
         .alert("Reset All Data?", isPresented: $showResetConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Reset", role: .destructive) {
+                Haptics.warning()
                 appState.resetData()
             }
         } message: {
             Text("This will delete all your bets, friends, and history. This cannot be undone.")
         }
-    }
-
-    // MARK: - Header
-    private var headerSection: some View {
-        HStack {
-            Text("Profile")
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            Spacer()
-
-            Button {
-                showEditProfile = true
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+        .alert("Sign Out?", isPresented: $showSignOutConfirm) {
+            Button("Cancel", role: .cancel) { }
+            Button("Sign Out", role: .destructive) {
+                Task {
+                    try? await Clerk.shared.signOut()
+                    hasCompletedOnboarding = false
+                }
             }
-            .glassEffect(.regular.tint(.purple.opacity(0.3)).interactive(), in: .circle)
         }
     }
 
     // MARK: - Profile Card
+
     private var profileCard: some View {
-        GlassEffectContainer {
-            VStack(spacing: 20) {
-                if let user = appState.currentUser {
-                    AvatarView(emoji: user.avatarEmoji, color: user.color, size: 100)
+        VStack(spacing: Spacing.lg) {
+            if let user = appState.currentUser {
+                AvatarView(name: user.name, color: user.color, size: 80)
 
-                    VStack(spacing: 4) {
-                        Text(user.name)
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                VStack(spacing: Spacing.xs) {
+                    Text(user.name)
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(Color.textPrimary)
 
-                        Text("@\(user.username)")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white.opacity(0.5))
-                    }
-
-                    // Win rate
-                    let totalGames = appState.totalWins() + appState.totalLosses()
-                    let winRate = totalGames > 0 ? Double(appState.totalWins()) / Double(totalGames) * 100 : 0
-
-                    HStack(spacing: 8) {
-                        Image(systemName: "chart.line.uptrend.xyaxis")
-                            .font(.system(size: 14))
-                        Text("\(String(format: "%.0f", winRate))% win rate")
-                            .font(.system(size: 14, weight: .medium))
-                    }
-                    .foregroundStyle(.white.opacity(0.6))
+                    Text("@\(user.username)")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textSecondary)
                 }
+
+                // Win rate
+                let winRate = appState.winRate() * 100
+                Text("\(String(format: "%.0f", winRate))% win rate")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.textTertiary)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 32)
-            .glassEffect(.regular.tint(.purple.opacity(0.2)), in: RoundedRectangle(cornerRadius: 28))
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xl)
+        .cardStyle()
     }
 
     // MARK: - Stats Overview
+
     private var statsOverview: some View {
-        GlassEffectContainer {
-            HStack(spacing: 0) {
-                statColumn(
-                    value: "\(appState.totalWins())",
-                    label: "Total Wins",
-                    icon: "trophy.fill",
-                    color: .green
-                )
+        HStack(spacing: Spacing.md) {
+            statColumn(
+                value: "\(appState.totalWins())",
+                label: "Wins",
+                color: .positive
+            )
 
-                Divider()
-                    .frame(height: 50)
-                    .background(.white.opacity(0.2))
+            statColumn(
+                value: "\(appState.totalLosses())",
+                label: "Losses",
+                color: .negative
+            )
 
-                statColumn(
-                    value: "\(appState.totalLosses())",
-                    label: "Total Losses",
-                    icon: "xmark.circle.fill",
-                    color: .red
-                )
-
-                Divider()
-                    .frame(height: 50)
-                    .background(.white.opacity(0.2))
-
-                statColumn(
-                    value: formatCurrency(appState.totalEarnings()),
-                    label: "Net Balance",
-                    icon: "dollarsign.circle.fill",
-                    color: appState.totalEarnings() >= 0 ? .green : .red
-                )
-            }
-            .padding(.vertical, 24)
-            .glassEffect(.regular.tint(.white.opacity(0.1)), in: RoundedRectangle(cornerRadius: 20))
+            statColumn(
+                value: formatCurrency(appState.totalEarnings()),
+                label: "Net",
+                color: appState.totalEarnings() >= 0 ? .positive : .negative
+            )
         }
     }
 
-    private func statColumn(value: String, label: String, icon: String, color: Color) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
+    private func statColumn(value: String, label: String, color: Color) -> some View {
+        VStack(spacing: Spacing.xs) {
+            Text(value)
+                .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(color)
 
-            Text(value)
-                .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
             Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.lg)
+        .cardStyle()
     }
 
     // MARK: - Leaderboard
+
+    @ViewBuilder
     private var leaderboardSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Leaderboard")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            GlassEffectContainer {
-                VStack(spacing: 0) {
-                    ForEach(Array(sortedFriendsByEarnings.enumerated()), id: \.element.id) { index, friend in
-                        leaderboardRow(friend: friend, rank: index + 1)
-
-                        if index < sortedFriendsByEarnings.count - 1 {
-                            Divider()
-                                .background(.white.opacity(0.1))
-                                .padding(.horizontal, 16)
-                        }
-                    }
-                }
-                .glassEffect(.regular.tint(.purple.opacity(0.1)), in: RoundedRectangle(cornerRadius: 20))
+        if sortedFriendsByEarnings.isEmpty {
+            Text("Add friends to see your leaderboard")
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
+        } else {
+            ForEach(Array(sortedFriendsByEarnings.prefix(5).enumerated()), id: \.element.id) { index, friend in
+                leaderboardRow(friend: friend, rank: index + 1)
             }
         }
     }
@@ -190,86 +177,39 @@ struct ProfileView: View {
         let earnings = tally?.earningsFor(userId: appState.currentUser?.id ?? UUID()) ?? 0
         let wins = tally?.winsFor(userId: appState.currentUser?.id ?? UUID()) ?? 0
 
-        return HStack(spacing: 14) {
-            // Rank badge
+        return HStack(spacing: Spacing.md) {
             Text("\(rank)")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background {
-                    Circle()
-                        .fill(rankColor(rank).opacity(0.3))
-                }
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(rankColor(rank))
+                .frame(width: 24)
 
-            AvatarView(emoji: friend.user.avatarEmoji, color: friend.user.color, size: 40)
+            AvatarView(name: friend.user.name, color: friend.user.color, size: 36)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(friend.user.name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
 
                 Text("\(wins) wins")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .font(.caption)
+                    .foregroundStyle(Color.textTertiary)
             }
 
             Spacer()
 
             Text(formatCurrency(earnings))
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(earnings >= 0 ? .green : .red)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(earnings >= 0 ? Color.positive : Color.negative)
         }
-        .padding(16)
     }
 
     private func rankColor(_ rank: Int) -> Color {
         switch rank {
         case 1: return .yellow
         case 2: return .gray
-        case 3: return .orange
-        default: return .white.opacity(0.3)
+        case 3: return .brown
+        default: return Color.textTertiary
         }
-    }
-
-    // MARK: - Settings
-    private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Settings")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            GlassEffectContainer {
-                VStack(spacing: 0) {
-                    settingsRow(icon: "arrow.triangle.2.circlepath", title: "Reset Data", color: .red) {
-                        showResetConfirm = true
-                    }
-                }
-                .glassEffect(.regular.tint(.white.opacity(0.1)), in: RoundedRectangle(cornerRadius: 20))
-            }
-        }
-    }
-
-    private func settingsRow(icon: String, title: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(color)
-                    .frame(width: 32)
-
-                Text(title)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white)
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.3))
-            }
-            .padding(16)
-        }
-        .buttonStyle(.plain)
     }
 
     private func formatCurrency(_ amount: Double) -> String {
@@ -282,165 +222,94 @@ struct ProfileView: View {
 }
 
 // MARK: - Edit Profile View
+
 struct EditProfileView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
 
     @State private var name: String = ""
     @State private var username: String = ""
-    @State private var selectedEmoji: String = "😎"
-    @State private var selectedColor: String = "purple"
+    @State private var selectedColor: AvatarColor = .blue
 
     var body: some View {
-        ZStack {
-            // Background
-            LinearGradient(
-                colors: [
-                    Color(red: 0.05, green: 0.05, blue: 0.15),
-                    Color(red: 0.1, green: 0.05, blue: 0.2),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            ScrollView {
-                VStack(spacing: 32) {
-                    // Header
+        NavigationStack {
+            Form {
+                Section {
                     HStack {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Text("Cancel")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-
                         Spacer()
-
-                        Text("Edit Profile")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.white)
-
+                        AvatarView(
+                            name: name.isEmpty ? "You" : name,
+                            color: selectedColor.color,
+                            size: 80
+                        )
                         Spacer()
-
-                        Button {
-                            saveProfile()
-                        } label: {
-                            Text("Save")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.purple)
-                        }
                     }
+                    .listRowBackground(Color.clear)
+                }
 
-                    // Avatar preview
-                    AvatarView(emoji: selectedEmoji, color: colorFromString(selectedColor), size: 100)
+                Section {
+                    TextField("Name", text: $name)
+                        .textContentType(.name)
 
-                    // Emoji picker
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Choose Avatar")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
+                    TextField("Username", text: $username)
+                        .textContentType(.username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
 
-                        GlassEffectContainer {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                                ForEach(User.avatarEmojis, id: \.self) { emoji in
-                                    Button {
-                                        selectedEmoji = emoji
-                                    } label: {
-                                        Text(emoji)
-                                            .font(.system(size: 28))
-                                            .frame(width: 44, height: 44)
-                                            .background(selectedEmoji == emoji ? .white.opacity(0.2) : .clear)
-                                            .clipShape(Circle())
-                                    }
-                                }
-                            }
-                            .padding(16)
-                        }
-                    }
+                Section("Avatar Color") {
+                    LazyVGrid(columns: [
+                        GridItem(.flexible()),
+                        GridItem(.flexible()),
+                        GridItem(.flexible()),
+                        GridItem(.flexible())
+                    ], spacing: Spacing.md) {
+                        ForEach(AvatarColor.allCases, id: \.self) { color in
+                            Button {
+                                Haptics.selection()
+                                selectedColor = color
+                            } label: {
+                                ZStack {
+                                    Circle()
+                                        .fill(color.color)
+                                        .frame(width: 44, height: 44)
 
-                    // Color picker
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Choose Color")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-
-                        GlassEffectContainer {
-                            HStack(spacing: 12) {
-                                ForEach(User.avatarColors, id: \.self) { color in
-                                    Button {
-                                        selectedColor = color
-                                    } label: {
+                                    if selectedColor == color {
                                         Circle()
-                                            .fill(colorFromString(color))
-                                            .frame(width: 36, height: 36)
-                                            .overlay {
-                                                if selectedColor == color {
-                                                    Circle()
-                                                        .stroke(.white, lineWidth: 3)
-                                                }
-                                            }
+                                            .stroke(Color.textPrimary, lineWidth: 3)
+                                            .frame(width: 52, height: 52)
                                     }
                                 }
                             }
-                            .padding(16)
+                            .buttonStyle(.plain)
                         }
                     }
-
-                    // Name field
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Name")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-
-                        TextField("Your name", text: $name)
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white)
-                            .padding(16)
-                            .tint(.purple)
-                            .glassEffect(.regular.tint(.white.opacity(0.1)), in: RoundedRectangle(cornerRadius: 12))
-                    }
-
-                    // Username field
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Username")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-
-                        TextField("@username", text: $username)
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white)
-                            .padding(16)
-                            .tint(.purple)
-                            .textInputAutocapitalization(.never)
-                            .glassEffect(.regular.tint(.white.opacity(0.1)), in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.vertical, Spacing.sm)
+                }
+            }
+            .navigationTitle("Edit Profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") {
+                        dismiss()
                     }
                 }
-                .padding(24)
+
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Save") {
+                        saveProfile()
+                    }
+                    .fontWeight(.semibold)
+                }
             }
         }
         .onAppear {
             if let user = appState.currentUser {
                 name = user.name
                 username = user.username
-                selectedEmoji = user.avatarEmoji
-                selectedColor = user.avatarColor
+                selectedColor = AvatarColor(rawValue: user.avatarColor) ?? .blue
             }
-        }
-    }
-
-    private func colorFromString(_ color: String) -> Color {
-        switch color {
-        case "purple": return .purple
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "pink": return .pink
-        case "red": return .red
-        case "yellow": return .yellow
-        case "teal": return .teal
-        default: return .purple
         }
     }
 
@@ -448,14 +317,15 @@ struct EditProfileView: View {
         appState.updateUser(
             name: name.isEmpty ? nil : name,
             username: username.isEmpty ? nil : username,
-            emoji: selectedEmoji,
-            color: selectedColor
+            color: selectedColor.rawValue
         )
         dismiss()
     }
 }
 
 #Preview {
-    ProfileView()
-        .environmentObject(AppState())
+    NavigationStack {
+        ProfileView()
+            .environmentObject(AppState())
+    }
 }

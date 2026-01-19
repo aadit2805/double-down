@@ -18,43 +18,123 @@ struct CreateBetView: View {
     }
 
     var body: some View {
-        ZStack {
-            // Background
-            LinearGradient(
-                colors: [
-                    Color(red: 0.05, green: 0.05, blue: 0.15),
-                    Color(red: 0.15, green: 0.05, blue: 0.2),
-                    Color(red: 0.05, green: 0.1, blue: 0.15)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+        NavigationStack {
+            Form {
+                // Friend section
+                Section {
+                    Button {
+                        showFriendPicker = true
+                    } label: {
+                        HStack(spacing: Spacing.md) {
+                            if let friend = selectedFriend {
+                                AvatarView(name: friend.user.name, color: friend.user.color, size: 40)
 
-            ScrollView {
-                VStack(spacing: 32) {
-                    // Header
-                    headerSection
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(friend.user.name)
+                                        .font(.headline)
+                                        .foregroundStyle(Color.textPrimary)
 
-                    // Friend selector
-                    friendSection
+                                    Text("@\(friend.user.username)")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.textTertiary)
+                                }
+                            } else {
+                                Image(systemName: "person.badge.plus")
+                                    .font(.title3)
+                                    .foregroundStyle(Color.textTertiary)
+                                    .frame(width: 40, height: 40)
+                                    .background(Color.tertiaryBackground)
+                                    .clipShape(Circle())
 
-                    // Bet description
-                    descriptionSection
+                                Text("Select a friend")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.textSecondary)
+                            }
 
-                    // Amount selector
-                    amountSection
+                            Spacer()
 
-                    // Quick templates
-                    templatesSection
-
-                    // Create button
-                    createButton
-
-                    Spacer(minLength: 100)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.textTertiary)
+                        }
+                    }
+                } header: {
+                    Text("Challenge")
                 }
-                .padding(24)
+
+                // Description section
+                Section {
+                    TextField("What's the wager?", text: $betDescription, axis: .vertical)
+                        .lineLimit(3...6)
+                } header: {
+                    Text("The Bet")
+                }
+
+                // Amount section
+                Section {
+                    HStack {
+                        Text("Amount")
+                            .foregroundStyle(Color.textSecondary)
+                        Spacer()
+                        Text("$\(String(format: "%.2f", amount))")
+                            .font(.system(.title3, design: .rounded).weight(.bold))
+                            .foregroundStyle(Color.brand)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.sm) {
+                            ForEach(amounts, id: \.self) { value in
+                                amountPill(value)
+                            }
+                        }
+                        .padding(.vertical, Spacing.xs)
+                    }
+                }
+
+                // Templates section
+                Section {
+                    LazyVGrid(columns: [
+                        GridItem(.flexible()),
+                        GridItem(.flexible()),
+                        GridItem(.flexible())
+                    ], spacing: Spacing.sm) {
+                        ForEach(BetTemplate.templates.prefix(6)) { template in
+                            templateButton(template)
+                        }
+                    }
+                    .padding(.vertical, Spacing.xs)
+                } header: {
+                    Text("Quick Ideas")
+                }
+
+                // Create button
+                Section {
+                    Button {
+                        Haptics.success()
+                        createBet()
+                    } label: {
+                        Text("Create Bet")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canCreate)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
             }
+            .navigationTitle("New Bet")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showFriendPicker) {
+            FriendPickerView(selectedFriend: $selectedFriend)
         }
         .onAppear {
             if let preselectedFriend = preselectedFriend {
@@ -63,209 +143,46 @@ struct CreateBetView: View {
         }
     }
 
-    // MARK: - Header
-    private var headerSection: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .frame(width: 32, height: 32)
-            }
-            .glassEffect(.regular.tint(.white.opacity(0.1)).interactive(), in: .circle)
-
-            Spacer()
-
-            Text("New Bet")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(.white)
-
-            Spacer()
-
-            // Spacer for centering
-            Color.clear.frame(width: 32, height: 32)
-        }
-    }
-
-    // MARK: - Friend Section
-    private var friendSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Challenge")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-
-            Button {
-                showFriendPicker = true
-            } label: {
-                HStack(spacing: 12) {
-                    if let friend = selectedFriend {
-                        AvatarView(emoji: friend.user.avatarEmoji, color: friend.user.color, size: 44)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(friend.user.name)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
-
-                            Text("@\(friend.user.username)")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.5))
-                        }
-                    } else {
-                        Image(systemName: "person.badge.plus")
-                            .font(.system(size: 24))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.1))
-                            .clipShape(Circle())
-
-                        Text("Select a friend")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.5))
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.3))
-                }
-                .padding(16)
-            }
-            .glassEffect(.regular.tint(.purple.opacity(0.15)).interactive(), in: RoundedRectangle(cornerRadius: 16))
-        }
-        .sheet(isPresented: $showFriendPicker) {
-            FriendPickerView(selectedFriend: $selectedFriend)
-        }
-    }
-
-    // MARK: - Description Section
-    private var descriptionSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("The Bet")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-
-            TextField("What's the wager?", text: $betDescription, axis: .vertical)
-                .font(.system(size: 16))
-                .foregroundStyle(.white)
-                .lineLimit(3...6)
-                .padding(16)
-                .tint(.purple)
-                .glassEffect(.regular.tint(.purple.opacity(0.15)), in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-
-    // MARK: - Amount Section
-    private var amountSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Amount")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-
-                Spacer()
-
-                Text("$\(String(format: "%.2f", amount))")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-
-            GlassEffectContainer {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(amounts, id: \.self) { value in
-                            amountPill(value)
-                        }
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 4)
-                }
-            }
-        }
-    }
-
     private func amountPill(_ value: Double) -> some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            Haptics.selection()
+            withAnimation(.easeOut(duration: 0.15)) {
                 amount = value
             }
         } label: {
             Text("$\(String(format: value == floor(value) ? "%.0f" : "%.2f", value))")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(amount == value ? .white : .white.opacity(0.6))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(amount == value ? .white : Color.textSecondary)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.sm)
+                .background(amount == value ? Color.brand : Color.secondaryBackground)
+                .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(
-            amount == value
-                ? .regular.tint(.purple.opacity(0.4)).interactive()
-                : .regular.tint(.white.opacity(0.1)).interactive(),
-            in: .capsule
-        )
-    }
-
-    // MARK: - Templates Section
-    private var templatesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Quick Ideas")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-
-            GlassEffectContainer {
-                LazyVGrid(columns: [
-                    GridItem(.flexible()),
-                    GridItem(.flexible()),
-                    GridItem(.flexible())
-                ], spacing: 10) {
-                    ForEach(BetTemplate.templates.prefix(6)) { template in
-                        templateButton(template)
-                    }
-                }
-            }
-        }
     }
 
     private func templateButton(_ template: BetTemplate) -> some View {
         Button {
+            Haptics.light()
             betDescription = template.title
             amount = template.suggestedAmount
         } label: {
-            VStack(spacing: 6) {
-                Text(template.emoji)
-                    .font(.system(size: 24))
+            VStack(spacing: Spacing.xs) {
+                Image(systemName: template.icon)
+                    .font(.title3)
+                    .foregroundStyle(Color.brand)
 
                 Text(template.title)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, Spacing.md)
+            .background(Color.secondaryBackground)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.purple.opacity(0.1)).interactive(), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    // MARK: - Create Button
-    private var createButton: some View {
-        Button {
-            createBet()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "flame.fill")
-                Text("Double Down")
-            }
-            .font(.system(size: 18, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
-        }
-        .disabled(!canCreate)
-        .opacity(canCreate ? 1 : 0.5)
-        .glassEffect(.regular.tint(.purple.opacity(0.4)).interactive(), in: .capsule)
     }
 
     private func createBet() {
@@ -282,94 +199,55 @@ struct CreateBetView: View {
 }
 
 // MARK: - Friend Picker
+
 struct FriendPickerView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
     @Binding var selectedFriend: Friend?
 
     var body: some View {
-        ZStack {
-            // Background
-            LinearGradient(
-                colors: [
-                    Color(red: 0.05, green: 0.05, blue: 0.15),
-                    Color(red: 0.1, green: 0.05, blue: 0.2),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 24) {
-                // Header
-                HStack {
+        NavigationStack {
+            List {
+                ForEach(appState.friends) { friend in
                     Button {
+                        Haptics.selection()
+                        selectedFriend = friend
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .frame(width: 32, height: 32)
-                    }
-                    .glassEffect(.regular.tint(.white.opacity(0.1)).interactive(), in: .circle)
+                        HStack(spacing: Spacing.md) {
+                            AvatarView(name: friend.user.name, color: friend.user.color, size: 40)
 
-                    Spacer()
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(friend.user.name)
+                                    .font(.headline)
+                                    .foregroundStyle(Color.textPrimary)
 
-                    Text("Select Friend")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
+                                Text("@\(friend.user.username)")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.textTertiary)
+                            }
 
-                    Spacer()
+                            Spacer()
 
-                    Color.clear.frame(width: 32, height: 32)
-                }
-
-                // Friends list
-                ScrollView {
-                    GlassEffectContainer {
-                        VStack(spacing: 0) {
-                            ForEach(Array(appState.friends.enumerated()), id: \.element.id) { index, friend in
-                                Button {
-                                    selectedFriend = friend
-                                    dismiss()
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        AvatarView(emoji: friend.user.avatarEmoji, color: friend.user.color, size: 44)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(friend.user.name)
-                                                .font(.system(size: 16, weight: .semibold))
-                                                .foregroundStyle(.white)
-
-                                            Text("@\(friend.user.username)")
-                                                .font(.system(size: 13))
-                                                .foregroundStyle(.white.opacity(0.5))
-                                        }
-
-                                        Spacer()
-
-                                        if selectedFriend?.id == friend.id {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 20))
-                                                .foregroundStyle(.purple)
-                                        }
-                                    }
-                                    .padding(16)
-                                }
-                                .buttonStyle(.plain)
-
-                                if index < appState.friends.count - 1 {
-                                    Divider()
-                                        .background(.white.opacity(0.1))
-                                        .padding(.horizontal, 16)
-                                }
+                            if selectedFriend?.id == friend.id {
+                                Image(systemName: "checkmark")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.brand)
                             }
                         }
-                        .glassEffect(.regular.tint(.purple.opacity(0.1)), in: RoundedRectangle(cornerRadius: 20))
                     }
                 }
             }
-            .padding(24)
+            .listStyle(.insetGrouped)
+            .navigationTitle("Select Friend")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
         }
     }
 }

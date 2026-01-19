@@ -1,2 +1,5 @@
 .claude
 
+# Secrets - DO NOT COMMIT
+**/Secrets.swift
+
